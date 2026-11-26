@@ -785,7 +785,7 @@ func (q *Queries) ListStoreClosures(ctx context.Context) ([]StoreClosure, error)
 
 const lookupOrder = `-- name: LookupOrder :many
 SELECT
-	orders.id, orders.order_id, orders.name, orders.matric_number, orders.email, orders.payment_reference, orders.payment_time, orders.collection_time, orders.cancelled, orders.coupon_id, orders.sale_period,
+	orders.id, orders.order_id, orders.name, orders.matric_number, orders.email, orders.payment_reference, orders.payment_time, orders.collection_time, orders.cancelled, orders.coupon_id, orders.sale_period, orders.admin_notes,
 	sale_periods.admin_name
 FROM
 	orders
@@ -823,6 +823,7 @@ type LookupOrderRow struct {
 	Cancelled        bool
 	CouponID         sql.NullInt64
 	SalePeriod       int64
+	AdminNotes       string
 	AdminName        string
 }
 
@@ -847,6 +848,7 @@ func (q *Queries) LookupOrder(ctx context.Context, arg LookupOrderParams) ([]Loo
 			&i.Cancelled,
 			&i.CouponID,
 			&i.SalePeriod,
+			&i.AdminNotes,
 			&i.AdminName,
 		); err != nil {
 			return nil, err
@@ -864,7 +866,7 @@ func (q *Queries) LookupOrder(ctx context.Context, arg LookupOrderParams) ([]Loo
 
 const lookupOrderFromItem = `-- name: LookupOrderFromItem :many
 SELECT
-	orders.id, orders.order_id, orders.name, orders.matric_number, orders.email, orders.payment_reference, orders.payment_time, orders.collection_time, orders.cancelled, orders.coupon_id, orders.sale_period,
+	orders.id, orders.order_id, orders.name, orders.matric_number, orders.email, orders.payment_reference, orders.payment_time, orders.collection_time, orders.cancelled, orders.coupon_id, orders.sale_period, orders.admin_notes,
 	sale_periods.admin_name
 FROM
 	orders
@@ -912,6 +914,7 @@ type LookupOrderFromItemRow struct {
 	Cancelled        bool
 	CouponID         sql.NullInt64
 	SalePeriod       int64
+	AdminNotes       string
 	AdminName        string
 }
 
@@ -936,6 +939,7 @@ func (q *Queries) LookupOrderFromItem(ctx context.Context, arg LookupOrderFromIt
 			&i.Cancelled,
 			&i.CouponID,
 			&i.SalePeriod,
+			&i.AdminNotes,
 			&i.AdminName,
 		); err != nil {
 			return nil, err
@@ -1248,6 +1252,28 @@ func (q *Queries) UpdateCoupon(ctx context.Context, arg UpdateCouponParams) erro
 		arg.SalePeriod,
 	)
 	return err
+}
+
+const updateOrderNotes = `-- name: UpdateOrderNotes :execrows
+UPDATE
+	orders
+SET
+	admin_notes = ?1
+WHERE
+	order_id = ?2
+`
+
+type UpdateOrderNotesParams struct {
+	AdminNotes string
+	OrderID    string
+}
+
+func (q *Queries) UpdateOrderNotes(ctx context.Context, arg UpdateOrderNotesParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateOrderNotes, arg.AdminNotes, arg.OrderID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const updateProduct = `-- name: UpdateProduct :exec

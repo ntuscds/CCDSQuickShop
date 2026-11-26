@@ -42,7 +42,7 @@ CREATE TABLE orders (
 , sale_period
 	INTEGER NOT NULL
 	REFERENCES sale_periods(id)
-	DEFAULT 1);
+	DEFAULT 1, admin_notes TEXT NOT NULL DEFAULT '');
 CREATE TABLE order_items (
 	order_id     TEXT    NOT NULL REFERENCES orders(order_id),
 	product_id   TEXT    NOT NULL REFERENCES products(product_id),
@@ -82,4 +82,5 @@ CREATE TABLE stock_counts (
 INSERT INTO "schema_migrations" (version) VALUES
   ('20250505031917'),
   ('20250505035817'),
-  ('20261026000000');
+  ('20261026000000'),
+  ('20261126000000');

@@ -93,7 +93,19 @@
 		addFlag({ appearance: 'information', title: `Order ${order.id} cancelled` })
 	}
 
+	const saveNotes = async (order: Order, notes: string) => {
+		await api.admin.orders.setNotes(order.id, notes)
+		orders = orders.map((x) => (x.id === order.id ? { ...x, notes } : x))
+		addFlag({ appearance: 'success', title: `Notes saved for order ${order.id}` })
+	}
+
 	const itemCount = (order?: Order) => order?.items.reduce((acc, x) => acc + x.amount, 0) ?? 0
+	// Staff must see notes such as an item swap before handing the merch over.
+	const collectMessage = (order?: Order) => {
+		const message = `Hand over ${pluralise(itemCount(order), 'item')} to ${order?.name ?? ''} (${order?.matricNumber ?? ''}) for order ${order?.id ?? ''}. This cannot be undone.`
+		const notes = order?.notes?.trim()
+		return notes ? `${message}\n\nNote: ${notes}` : message
+	}
 </script>
 
 <svelte:head><title>Collect orders - Admin</title></svelte:head>
@@ -171,6 +183,7 @@
 					cancelling = order
 					cancelOpen = true
 				}}
+				onSaveNotes={(notes) => saveNotes(order, notes)}
 			/>
 		{/each}
 	</div>
@@ -179,7 +192,7 @@
 <ConfirmDialog
 	bind:open={collectOpen}
 	title="Mark as collected?"
-	message={`Hand over ${pluralise(itemCount(collecting), 'item')} to ${collecting?.name ?? ''} (${collecting?.matricNumber ?? ''}) for order ${collecting?.id ?? ''}. This cannot be undone.`}
+	message={collectMessage(collecting)}
 	confirmLabel="Mark as collected"
 	appearance="primary"
 	onConfirm={collect}

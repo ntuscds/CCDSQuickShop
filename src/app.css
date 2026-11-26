@@ -83,6 +83,13 @@
 	.ds-control.disabled {
 		@apply border-line-disabled bg-na-100 text-ink-disabled hover:bg-na-100;
 	}
+	.ds-control.multiline {
+		@apply h-auto;
+	}
+	.ds-control > textarea {
+		@apply min-h-20 w-full resize-y bg-transparent px-2 py-1.5 text-ink placeholder:text-ink-subtlest;
+		outline: none;
+	}
 	.ds-control > input,
 	.ds-control > select {
 		@apply h-full min-w-0 flex-1 bg-transparent px-2 text-ink placeholder:text-ink-subtlest disabled:cursor-not-allowed disabled:text-ink-disabled;

@@ -38,6 +38,7 @@ type Order struct {
 	Cancelled        bool
 	CouponID         sql.NullInt64
 	SalePeriod       int64
+	AdminNotes       string
 }
 
 type OrderItem struct {

@@ -95,6 +95,7 @@ func (s *Server) HTTPMux() *http.ServeMux {
 	mux.HandleFunc("POST /api/v0/image_upload", s.ImageUpload)
 	mux.HandleFunc("POST /api/v0/orders/{id}/collect", s.OrderCollect)
 	mux.HandleFunc("POST /api/v0/orders/{id}/cancel", s.OrderCancel)
+	mux.HandleFunc("POST /api/v0/orders/{id}/notes", s.OrderNotes)
 	mux.HandleFunc("GET /api/v0/perm_check", s.PermissionCheck)
 	mux.HandleFunc("GET /api/v0/users", s.AdminUsers)
 	mux.HandleFunc("POST /api/v0/users", s.CreateAdminUser)
@@ -318,11 +319,18 @@ func (s *Server) AuthCallback(w http.ResponseWriter, req *http.Request) {
 }
 
 func (s *Server) authCheck(w http.ResponseWriter, req *http.Request) bool {
-	if _, err := gothic.GetFromSession("user", req); err != nil {
+	if !s.isAdmin(req) {
 		http.Error(w, "User not authenticated", http.StatusUnauthorized)
 		return false
 	}
 	return true
+}
+
+// isAdmin reports whether the request comes from a signed-in admin, without
+// writing a response.
+func (s *Server) isAdmin(req *http.Request) bool {
+	_, err := gothic.GetFromSession("user", req)
+	return err == nil
 }
 
 func (s *Server) completeAuth(w http.ResponseWriter, req *http.Request) error {

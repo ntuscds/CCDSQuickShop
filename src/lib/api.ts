@@ -196,6 +196,8 @@ const adminOrders = {
 		handleFetch(z.undefined(), `/orders/${encodeURI(orderID)}/cancel`, {}),
 	collect: (orderID: string): Promise<void> =>
 		handleFetch(z.undefined(), `/orders/${encodeURI(orderID)}/collect`, {}),
+	setNotes: (orderID: string, notes: string): Promise<void> =>
+		handleFetch(z.undefined(), `/orders/${encodeURI(orderID)}/notes`, { notes }),
 	search: async (keyword: string, includeCancelled?: boolean): Promise<Order[]> => {
 		let url = `/orders/${encodeURI(keyword)}?from_item=1`
 		if (includeCancelled) url += '&include_cancelled=1'
@@ -262,7 +264,9 @@ const Order = z.object({
 	cancelled: z.boolean(),
 	coupon: Coupon.nullable(),
 	items: OrderItem.array(),
-	salePeriod: z.string()
+	salePeriod: z.string(),
+	// Admin-only notes; only sent to signed-in admins.
+	notes: z.string().optional()
 })
 const StoreClosure = z.object({
 	id: z.string(),

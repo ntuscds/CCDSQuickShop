@@ -4,10 +4,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/chanbakjsd/CCDSQuickShop/backend/db"
 	"github.com/stripe/stripe-go/v81"
@@ -29,6 +31,15 @@ type Order struct {
 	Cancelled        bool        `json:"cancelled"`
 	Coupon           *Coupon     `json:"coupon"`
 	Items            []OrderItem `json:"items"`
+	// Admin-only notes; left out of the response for buyers.
+	Notes *string `json:"notes,omitempty"`
+}
+
+// maxOrderNotesLength caps admin notes, in characters.
+const maxOrderNotesLength = 2000
+
+type OrderNotesUpdate struct {
+	Notes string `json:"notes"`
 }
 
 type OrderItem struct {
@@ -46,6 +57,7 @@ func (s *Server) OrderLookup(w http.ResponseWriter, req *http.Request) {
 	if (includeCancelled || allowFromItem) && !s.authCheck(w, req) {
 		return
 	}
+	isAdmin := s.isAdmin(req)
 	ctx := req.Context()
 	orderID := req.PathValue("id")
 	dbOrders, err := s.Queries.LookupOrder(ctx, db.LookupOrderParams{
@@ -121,6 +133,10 @@ func (s *Server) OrderLookup(w http.ResponseWriter, req *http.Request) {
 		if dbOrder.CollectionTime.Valid {
 			order.CollectionTime = &dbOrder.CollectionTime.Time
 		}
+		if isAdmin {
+			notes := dbOrder.AdminNotes
+			order.Notes = &notes
+		}
 		orders = append(orders, order)
 	}
 	if err := json.NewEncoder(w).Encode(OrderResponse{
@@ -151,6 +167,40 @@ func (s *Server) OrderCollect(w http.ResponseWriter, req *http.Request) {
 	case err != nil:
 		slog.Error("error marking order as collected", "err", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) OrderNotes(w http.ResponseWriter, req *http.Request) {
+	if !s.authCheck(w, req) {
+		return
+	}
+	var update OrderNotesUpdate
+	if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 64*1024)).Decode(&update); err != nil {
+		http.Error(w, "Invalid Body", http.StatusBadRequest)
+		return
+	}
+	notes := strings.TrimSpace(strings.ReplaceAll(update.Notes, "\r\n", "\n"))
+	if !utf8.ValidString(notes) {
+		http.Error(w, "Notes must be valid UTF-8", http.StatusBadRequest)
+		return
+	}
+	if utf8.RuneCountInString(notes) > maxOrderNotesLength {
+		http.Error(w, fmt.Sprintf("Notes must be at most %d characters", maxOrderNotesLength), http.StatusBadRequest)
+		return
+	}
+	updated, err := s.Queries.UpdateOrderNotes(req.Context(), db.UpdateOrderNotesParams{
+		AdminNotes: notes,
+		OrderID:    req.PathValue("id"),
+	})
+	switch {
+	case err != nil:
+		slog.Error("error updating order notes", "err", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	case updated == 0:
+		http.Error(w, "Invalid order ID", http.StatusNotFound)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

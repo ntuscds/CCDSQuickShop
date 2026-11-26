@@ -8,6 +8,7 @@
 	import Icon from '$lib/ui/Icon.svelte'
 	import Lozenge from '$lib/ui/Lozenge.svelte'
 	import SectionMessage from '$lib/ui/SectionMessage.svelte'
+	import ErrorBoundary from '$lib/ui/ErrorBoundary.svelte'
 	import Invoice from '$lib/Invoice.svelte'
 	import { uid } from '$lib/ui/uid'
 
@@ -17,14 +18,43 @@
 		userFacing?: boolean
 		onCollect?: () => unknown
 		onCancel?: () => unknown
+		// Saves the admin notes; the notes can only be edited when given.
+		onSaveNotes?: (notes: string) => Promise<unknown>
 	}
 	let {
 		order,
 		expanded = $bindable(false),
 		userFacing = false,
 		onCollect,
-		onCancel
+		onCancel,
+		onSaveNotes
 	}: Props = $props()
+
+	const MAX_NOTES = 2000
+	const notes = $derived(userFacing ? '' : (order.notes ?? '').trim())
+	let editingNotes = $state(false)
+	let draftNotes = $state('')
+	let savingNotes = $state(false)
+	let notesError: unknown = $state()
+	const notesId = uid('notes')
+	const startEditingNotes = () => {
+		draftNotes = notes
+		notesError = undefined
+		editingNotes = true
+	}
+	const saveNotes = async () => {
+		if (!onSaveNotes) return
+		savingNotes = true
+		notesError = undefined
+		try {
+			await onSaveNotes(draftNotes.trim())
+			editingNotes = false
+		} catch (e) {
+			notesError = e
+		} finally {
+			savingNotes = false
+		}
+	}
 
 	type Status = 'collected' | 'cancelled' | 'pending' | 'confirmed'
 	const status = $derived<Status>(
@@ -76,6 +106,7 @@
 			<span class="flex flex-wrap items-center gap-2">
 				<span class="text-h4">Order {order.id}</span>
 				<Lozenge appearance={lozengeAppearance[status]}>{lozengeLabel}</Lozenge>
+				{#if notes}<Lozenge appearance="new">Has note</Lozenge>{/if}
 			</span>
 			<span class="mt-1 block text-small text-ink-subtle">
 				{pluralise(itemCount, 'item')} · S$ {formatPrice(total / 100)}
@@ -120,6 +151,51 @@
 							<a href={mailto} class="ds-link">Contact us</a>
 						{/snippet}
 					</SectionMessage>
+				{/if}
+			{/if}
+
+			{#if !userFacing}
+				{#if editingNotes}
+					<form
+						class="flex flex-col gap-2"
+						onsubmit={(e) => {
+							e.preventDefault()
+							saveNotes()
+						}}
+					>
+						<label for={notesId} class="ds-label">Admin notes (not shown to the buyer)</label>
+						<div class="ds-control multiline">
+							<textarea
+								id={notesId}
+								rows="4"
+								maxlength={MAX_NOTES}
+								placeholder="e.g. Hoodie S Future out of stock, gave S Retro instead"
+								bind:value={draftNotes}
+							></textarea>
+						</div>
+						<p class="ds-message">{draftNotes.length}/{MAX_NOTES} characters</p>
+						<ErrorBoundary error={notesError} />
+						<div class="flex flex-wrap justify-end gap-2">
+							<Button appearance="subtle" onClick={() => (editingNotes = false)}>Cancel</Button>
+							<Button appearance="primary" type="submit" loading={savingNotes}>Save notes</Button>
+						</div>
+					</form>
+				{:else if notes}
+					<SectionMessage appearance="warning" title="Admin notes">
+						<p class="whitespace-pre-wrap">{notes}</p>
+						{#snippet actions()}
+							{#if onSaveNotes}
+								<Button appearance="link" onClick={startEditingNotes}>Edit notes</Button>
+							{/if}
+						{/snippet}
+					</SectionMessage>
+				{:else if onSaveNotes}
+					<div>
+						<Button appearance="subtle" spacing="compact" onClick={startEditingNotes}>
+							{#snippet iconBefore()}<Icon name="pencil-square" class="size-4" />{/snippet}
+							Add note
+						</Button>
+					</div>
 				{/if}
 			{/if}
 

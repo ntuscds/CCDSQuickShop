@@ -332,6 +332,14 @@ SET
 WHERE
 	order_id = ?;
 
+-- name: UpdateOrderNotes :execrows
+UPDATE
+	orders
+SET
+	admin_notes = @admin_notes
+WHERE
+	order_id = @order_id;
+
 -- name: UpdateCancelled :one
 UPDATE
 	orders

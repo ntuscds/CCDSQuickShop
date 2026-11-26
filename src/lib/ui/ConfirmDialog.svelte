@@ -45,7 +45,7 @@
 </script>
 
 <Dialog bind:open {title} width="small" onclose={onClose}>
-	<p>{message}</p>
+	<p class="whitespace-pre-line">{message}</p>
 	<div class="mt-2"><ErrorBoundary {error} /></div>
 	{#snippet actions()}
 		<Button appearance="subtle" onClick={() => (open = false)}>{cancelLabel}</Button>
